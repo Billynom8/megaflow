@@ -33,7 +33,35 @@ dependencies = [
     "wandb",
     "gradio",
     "huggingface_hub",
+    "xformers>=0.0.35",
 ]
+
+[[tool.uv.index]]
+name = "pytorch"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch" }
+torchvision = { index = "pytorch" }
+xformers = { index = "pytorch" }
+
+
+[tool.ruff]
+# Global settings go here
+line-length = 120
+indent-width = 4  # Moved out of [tool.ruff.format]
+
+[tool.ruff.format]
+# Formatter-specific settings go here
+indent-style = "space"
+skip-magic-trailing-comma = true
+
+[tool.ruff.lint]
+# Linter-specific settings go here
+ignore = ["E501"]
+select = ["E", "F", "W"]
+unfixable = ["F841"]
 
 [project.optional-dependencies]
 dev = [
