@@ -39,11 +39,12 @@ except ImportError:
 USE_FLASH_ATTENTION3 = True
 try:
     from flash_attn_interface import flash_attn_func
+
     FA3_AVAILABLE = True
-    warnings.warn('flash attention 3 is available (ViT)')
+    warnings.warn("flash attention 3 is available (ViT)")
 except ImportError:
     FA3_AVAILABLE = False
-    warnings.warn('flash attention 3 is not available (ViT)')
+    warnings.warn("flash attention 3 is not available (ViT)")
 
 
 USE_PYTORCH_ATTN = True  # flash attention 2
@@ -106,19 +107,18 @@ class Attention(nn.Module):
 class MemEffAttention(Attention):
     def forward(self, x: Tensor, attn_bias=None, pos=None, y=None) -> Tensor:
         assert pos is None
-        if not XFORMERS_AVAILABLE and not (USE_FLASH_ATTENTION3 and FA3_AVAILABLE):
+        if not x.is_cuda or (not XFORMERS_AVAILABLE and not (USE_FLASH_ATTENTION3 and FA3_AVAILABLE)):
             if attn_bias is not None:
                 raise AssertionError("xFormers is required for using nested tensors")
-            return super().forward(x)
+            return super().forward(x, pos=pos)
 
         if y is not None:
-
             B, Nq, C = x.shape
             context = x if y is None else y
             Nk = context.shape[1]
 
             # Lazy conversion from qkv to q_proj and kv_proj
-            if not hasattr(self, 'q_proj') or self.q_proj is None:
+            if not hasattr(self, "q_proj") or self.q_proj is None:
                 self.q_proj, self.kv_proj = convert_qkv_to_q_and_kv_proj(self.qkv)
                 # del self.qkv  # Optional: free memory
 
@@ -172,12 +172,11 @@ class MemEffAttention(Attention):
             return x
 
 
-
 def convert_qkv_to_q_and_kv_proj(qkv_layer: nn.Linear):
     """
     Convert a self-attention qkv projection layer (dim -> 3*dim) into
     separate q_proj (dim -> dim) and kv_proj (dim -> 2*dim) layers.
-    
+
     Returns:
         q_proj (nn.Linear): projection for query
         kv_proj (nn.Linear): projection for key and value
@@ -186,11 +185,11 @@ def convert_qkv_to_q_and_kv_proj(qkv_layer: nn.Linear):
     in_features = qkv_layer.in_features
     out_features = qkv_layer.out_features
     assert out_features % 3 == 0, "Output features must be divisible by 3"
-    
+
     dim = out_features // 3
     device = qkv_layer.weight.device
     dtype = qkv_layer.weight.dtype
-    
+
     q_proj = nn.Linear(in_features, dim, bias=qkv_layer.bias is not None).to(device=device, dtype=dtype)
     kv_proj = nn.Linear(in_features, dim * 2, bias=qkv_layer.bias is not None).to(device=device, dtype=dtype)
 
